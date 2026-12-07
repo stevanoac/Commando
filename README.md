@@ -24,7 +24,7 @@ Add the dependency to your `pom.xml`:
 <dependency>
     <groupId>com.github.stevanoac</groupId>
     <artifactId>Commando</artifactId>
-    <version>v1.0.0</version>
+    <version>v1.0.4</version>
 </dependency>
 ```
 
