@@ -1,6 +1,12 @@
 # Commando
 
-Commando is a modern command library for Spigot and Paper servers (1.8.8 – 1.21+). It handles nested subcommands, tab-completion, type parsing, and paginated help using annotations—without needing to touch `plugin.yml`.
+Commando is a lightweight command library for Spigot and Paper (1.8.8 – 1.21+).
+
+- **No `plugin.yml` editing** — Commands inject directly into Bukkit at runtime.
+- **Path-based subcommands** — Group commands with clean paths like `@Command(name = "warp set")`.
+- **Automatic type parsing** — Pass `Player`, primitives, or custom objects directly into method parameters.
+- **Smart tab-completion** — Suggestions are handled automatically for subcommands and argument types.
+- **Paginated help menus** — Built-in, permission-filtered `/<command> help` with customizable layouts.
 
 ---
 
