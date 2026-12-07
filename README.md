@@ -1,4 +1,4 @@
-# Commando
+# Commando [![](https://jitpack.io/v/stevanoac/Commando.svg)](https://jitpack.io/#stevanoac/Commando)
 
 Commando is a lightweight command library for Spigot and Paper (1.8.8 – 1.21+).
 
