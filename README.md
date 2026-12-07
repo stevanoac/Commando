@@ -1,18 +1,87 @@
-# Commando [![](https://jitpack.io/v/stevanoac/Commando.svg)](https://jitpack.io/#stevanoac/Commando)
+# Commando
 
-Commando is a lightweight command library for Spigot and Paper (1.8.8 – 1.21+).
+**Write commands, not command-handling boilerplate.**
 
-- **No `plugin.yml` editing** — Commands inject directly into Bukkit at runtime.
-- **Path-based subcommands** — Group commands with clean paths like `@Command(name = "warp set")`.
-- **Automatic type parsing** — Pass `Player`, primitives, or custom objects directly into method parameters.
-- **Smart tab-completion** — Suggestions are handled automatically for subcommands and argument types.
-- **Paginated help menus** — Built-in, permission-filtered `/<command> help` with customizable layouts.
+[![JitPack](https://jitpack.io/v/stevanoac/Commando.svg)](https://jitpack.io/#stevanoac/Commando)
+[![Java 8+](https://img.shields.io/badge/Java-8%2B-ED8B00)](https://github.com/stevanoac/Commando/blob/master/pom.xml)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.8.8--1.21%2B-59A869.svg)](https://github.com/stevanoac/Commando)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
----
+Commando is a lightweight, annotation-driven command framework for Spigot and Paper (1.8.8–1.21+). Define commands as ordinary Java methods and let Commando handle registration, argument parsing, permissions, tab completion, and help menus.
+
+[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Custom Adapters](#custom-argument-adapters) · [Help Menus](#help-menus) · [License](#license)
+
+## See the difference
+
+Here is the same `/eco give <player> <amount>` command written with the Bukkit API and with Commando. Both handlers validate the same input and display a confirmation. The actual economy transaction is left to your plugin.
+
+### Bukkit
+
+```java
+@Override
+public boolean onCommand(CommandSender sender, Command command,
+                         String label, String[] args) {
+    if (!sender.hasPermission("eco.admin")) {
+        sender.sendMessage("You do not have permission.");
+        return true;
+    }
+
+    if (args.length != 3 || !args[0].equalsIgnoreCase("give")) {
+        sender.sendMessage("Usage: /eco give <player> <amount>");
+        return true;
+    }
+
+    Player target = Bukkit.getPlayer(args[1]);
+    if (target == null) {
+        sender.sendMessage("Player not found.");
+        return true;
+    }
+
+    double amount;
+    try {
+        amount = Double.parseDouble(args[2]);
+    } catch (NumberFormatException e) {
+        sender.sendMessage("Invalid amount.");
+        return true;
+    }
+
+    sender.sendMessage("Amount: $" + amount + " for " + target.getName());
+    return true;
+}
+```
+
+You would also normally declare `eco` in `plugin.yml`, register the executor, and implement a tab completer if you want player suggestions.
+
+### Commando
+
+```java
+@Command(name = "eco give", permission = "eco.admin", console = true)
+public void giveMoney(CommandSender sender, Player target, double amount) {
+    sender.sendMessage("Amount: $" + amount + " for " + target.getName());
+}
+```
+
+Register the containing command object once. Commando takes care of the routing, permission checks, typed arguments, invalid input handling, and player-name suggestions. There is no command entry to maintain in `plugin.yml`.
+
+## Why Commando?
+
+If you're considering ACF, Cloud, or Lamp, Commando offers a focused alternative for Bukkit-based plugins: a small, annotation-driven API with direct command registration, built-in help, and a Java 8 baseline. It's designed for developers who want readable command handlers and support for legacy as well as modern servers without adopting a broader command abstraction.
+
+| Feature | What you get |
+| --- | --- |
+| Dynamic registration | Register commands in Java, without command declarations in `plugin.yml`. |
+| Typed arguments | Receive players, numbers, booleans, strings, or your own domain objects. |
+| Nested commands | Organize commands with paths such as `warp set`. |
+| Tab completion | Get automatic suggestions for subcommands and supported argument types. |
+| Permissions and cooldowns | Declare access rules and rate limits on the handler. |
+| Help menus | Generate paginated, permission-aware help with configurable styling. |
+| Legacy support | Java 8 compilation target; designed for Spigot and Paper 1.8.8–1.21+. |
 
 ## Installation
 
-Add the dependency to your `pom.xml`:
+Commando is available through JitPack. Add the repository and dependency inside the corresponding sections of your `pom.xml`.
+
+**Repository**
 
 ```xml
 <repositories>
@@ -21,14 +90,27 @@ Add the dependency to your `pom.xml`:
         <url>https://jitpack.io</url>
     </repository>
 </repositories>
-<dependency>
-    <groupId>com.github.stevanoac</groupId>
-    <artifactId>Commando</artifactId>
-    <version>v1.0.4</version>
-</dependency>
 ```
 
-If you shade Commando into your jar, relocate it in `maven-shade-plugin` so it won't conflict with other plugins:
+**Dependency**
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>com.github.stevanoac</groupId>
+        <artifactId>Commando</artifactId>
+        <version>v1.0.4</version>
+    </dependency>
+</dependencies>
+```
+
+If your POM already contains these sections, add the entries to the existing sections rather than creating duplicates.
+
+See the [JitPack page](https://jitpack.io/#stevanoac/Commando) for available versions.
+
+### Shading and relocation
+
+Commando is a library, not a standalone server plugin. Bundle it into your plugin JAR with Maven Shade, and relocate its packages to avoid clashes with other plugins that include the library. Add the following inside `<build><plugins>` in your POM, or merge the relocation into your existing Shade configuration.
 
 ```xml
 <plugin>
@@ -54,13 +136,38 @@ If you shade Commando into your jar, relocate it in `maven-shade-plugin` so it w
 </plugin>
 ```
 
----
+Replace the relocation destination with a package unique to your plugin.
 
 ## Quick Start
 
-### 1. Initialize in `onEnable`
+Let's create a working `/hello` command, then add a subcommand that accepts a player as an argument. These examples assume you already have a Bukkit plugin project and have added Commando using the installation steps above.
 
-Commands are registered as instances, so you can pass whatever dependencies your handlers need directly through constructors:
+### 1. Create your first command
+
+Create `HelloCommand.java` in your plugin's Java package:
+
+```java
+@Command(name = "hello", description = "Say hello")
+public class HelloCommand {
+
+    @Default
+    public void onHello(Player player) {
+        player.sendMessage("Hello, " + player.getName() + "!");
+    }
+
+    @Command(name = "player", description = "Greet another player")
+    public void greet(Player sender, Player target) {
+        target.sendMessage("Hello from " + sender.getName() + "!");
+        sender.sendMessage("You greeted " + target.getName() + ".");
+    }
+}
+```
+
+The class-level `@Command` defines the root command, `@Default` handles `/hello` without a subcommand, and the method-level `@Command` defines `/hello player <target>`.
+
+### 2. Register it in `onEnable`
+
+In your plugin's main class:
 
 ```java
 public class MyPlugin extends JavaPlugin {
@@ -70,19 +177,62 @@ public class MyPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         this.commando = new Commando(this);
-
-        // Register command classes
-        this.commando.register(new WarpCommand(this));
+        this.commando.register(new HelloCommand());
     }
 }
 ```
 
-### 2. Create a Command Class
+Use your IDE to import Commando's `Commando`, `Command`, and `Default` types and Bukkit's `org.bukkit.entity.Player` and `org.bukkit.plugin.java.JavaPlugin`. Be sure to select Commando's `@Command` annotation, not Bukkit's `Command` class.
 
-Annotate your methods with `@Command`. The first argument can be `Player` (player-only by default) or `CommandSender` (players and console).
+You still need a normal `plugin.yml` in `src/main/resources` for Bukkit to load your plugin. You just do not need a `commands:` section for commands registered through Commando:
+
+```yaml
+name: MyPlugin
+version: 1.0.0
+main: com.example.myplugin.MyPlugin
+```
+
+Replace `main` with your actual main class's fully qualified name.
+
+### 3. Build and try it in-game
+
+```bash
+mvn clean package
+```
+
+Place the shaded plugin JAR from `target/` into your server's `plugins/` directory and start (or restart) the server. Make sure another player is online when testing the player argument.
+
+| Command | Expected behavior |
+| --- | --- |
+| `/hello` | Sends you a personalized greeting. |
+| `/hello player Steve` | Sends a greeting to the online player named Steve. |
+| `/hello player <TAB>` | Suggests online player names. |
+| `/hello player` | Displays usage feedback for the missing argument. |
+| `/hello help` | Shows the automatically generated help menu. |
+
+`<TAB>` means pressing the Tab key, not typing the literal text. No `CommandExecutor`, separate tab completer, or command declaration is needed for these handlers.
+
+## Usage
+
+### Command structure
+
+Commands can be grouped under a class-level root or defined using full method-level paths. The first method parameter represents the sender; subsequent parameters represent command arguments.
+
+| Annotation / option | Purpose |
+| --- | --- |
+| `@Command(name = "warp")` | Defines a command root or a command path. |
+| `@Default` | Handles the root without a subcommand. |
+| `description = "..."` | Describes the command in help menus. |
+| `permission = "warp.admin"` | Restricts access to senders with that permission. |
+| `cooldown = 5` | Applies a five-second cooldown. |
+| `console = true` | Allows console execution with a `CommandSender` handler. |
+
+### Grouped commands, permissions and cooldowns
+
+For larger plugins, group related commands into a single class. This example shows a warp command structure using permissions, cooldowns, constructor injection, and a console-friendly handler:
 
 ```java
-@Command(name = "warp", description = "Base warp command")
+@Command(name = "warp", description = "Manage warps")
 public class WarpCommand {
 
     private final MyPlugin plugin;
@@ -91,179 +241,212 @@ public class WarpCommand {
         this.plugin = plugin;
     }
 
-    // Fallback when a player just types "/warp"
     @Default
     public void onDefault(Player player) {
-        player.sendMessage("§eType §6/warp help §efor a list of warps.");
+        player.sendMessage("Use /warp help to see available commands.");
     }
 
-    // Subcommand: /warp to <name>
-    @Command(name = "to", permission = "warp.use", description = "Teleport to a warp")
-    public void onTeleport(Player player, String warpName) {
-        player.sendMessage("§aTeleporting to " + warpName + "...");
+    @Command(name = "to", permission = "warp.use", description = "Visit a warp")
+    public void onTeleport(Player player, String name) {
+        // Call your warp service here.
+        player.sendMessage("Selected warp: " + name);
     }
 
-    // Subcommand: /warp set <name>
-    // Rate-limited to once every 5 seconds
-    @Command(name = "set", permission = "warp.admin", cooldown = 5, description = "Create a warp")
-    public void onSet(Player player, String warpName) {
-        player.sendMessage("§aWarp " + warpName + " created!");
+    @Command(name = "set", permission = "warp.admin", cooldown = 5,
+             description = "Create a warp")
+    public void onSet(Player player, String name) {
+        // Save the player's location through your warp service here.
+        player.sendMessage("Requested warp: " + name);
     }
 
-    // Console-friendly command: /warp reload
-    @Command(name = "reload", permission = "warp.admin", console = true, description = "Reload warps")
+    @Command(name = "reload", permission = "warp.admin", console = true,
+             description = "Reload configuration")
     public void onReload(CommandSender sender) {
-        sender.sendMessage("§aWarps reloaded.");
+        plugin.reloadConfig();
+        sender.sendMessage("Configuration reloaded.");
     }
 }
 ```
 
----
-
-## Key Features
-
-### Built-In Argument Parsers
-
-Method parameters after the sender are parsed automatically. If an argument is missing or invalid, Commando displays a clean usage message.
-
-Supported out of the box:
-- `String`
-- `int` / `Integer`
-- `double` / `Double`
-- `boolean` / `Boolean`
-- `Player` (auto-completed by online player names)
-- `String[]` (captures any trailing varargs)
-- `CommandArgs` (wrapper with helper methods like `.joinArgs()` and `.hasPermission()`)
+Register the instance in `onEnable`, alongside any other command objects:
 
 ```java
-@Command(name = "eco give", permission = "eco.admin", console = true)
-public void giveMoney(CommandSender sender, Player target, double amount) {
-    sender.sendMessage("Gave $" + amount + " to " + target.getName());
+commando.register(new WarpCommand(this));
+```
+
+| Command | Sender | Permission |
+| --- | --- | --- |
+| `/warp` | Player | — |
+| `/warp to <name>` | Player | `warp.use` |
+| `/warp set <name>` | Player | `warp.admin` (5s cooldown) |
+| `/warp reload` | Player or console | `warp.admin` |
+| `/warp help [page]` | Help route | Entries filtered by permission |
+
+The warp handlers demonstrate the framework's structure; implement your own warp storage and teleport logic. Because Commando registers instances rather than constructing your classes, you can pass services, managers, or your main plugin through constructors.
+
+### Full command paths
+
+You can also define a route directly on a method instead of grouping it under a class-level root:
+
+```java
+public class EconomyCommand {
+
+    @Command(name = "eco give", permission = "eco.admin", console = true)
+    public void giveMoney(CommandSender sender, Player target, double amount) {
+        // Integrate your economy service here.
+        sender.sendMessage("Amount: $" + amount + " for " + target.getName());
+    }
 }
 ```
 
-### Custom Argument Adapters
+Register with `commando.register(new EconomyCommand());`. The framework resolves the command path and converts the player and amount arguments for you.
 
-Define custom argument types so your command methods receive real objects instead of raw strings. Implement `ArgumentAdapter<T>`:
+### Players and console
+
+Use `Player` as the first parameter for player-only commands. Use `CommandSender` (import `org.bukkit.command.CommandSender`) and explicitly set `console = true` when a command should also work from the console. A `Player` parameter after the sender is a typed argument, not a restriction on the sender.
+
+### Typed arguments
+
+Parameters after the sender are converted from command input automatically. Missing or invalid arguments produce framework-managed feedback.
+
+| Type | Purpose |
+| --- | --- |
+| `String` | A text argument |
+| `int`, `Integer` | Whole numbers |
+| `double`, `Double` | Decimal numbers |
+| `boolean`, `Boolean` | Boolean values |
+| `Player` | Online player lookup and name suggestions |
+| `String[]` | Remaining arguments |
+| `CommandArgs` | Raw argument access and helpers such as `joinArgs()` and `hasPermission()` |
+
+### Custom argument adapters
+
+Implement `ArgumentAdapter<T>` to parse your own objects and supply completion suggestions. For example, a minigame plugin can resolve an arena by name:
 
 ```java
 public class ArenaAdapter implements ArgumentAdapter<Arena> {
+    private final ArenaManager manager;
 
-    private final ArenaManager arenaManager;
-
-    public ArenaAdapter(ArenaManager arenaManager) {
-        this.arenaManager = arenaManager;
+    public ArenaAdapter(ArenaManager manager) {
+        this.manager = manager;
     }
 
     @Override
     public Arena parse(CommandSender sender, String input) throws IllegalArgumentException {
-        Arena arena = arenaManager.getArena(input);
+        Arena arena = manager.getArena(input);
         if (arena == null) {
-            throw new IllegalArgumentException("No arena found with the name '" + input + "'.");
+            throw new IllegalArgumentException("Unknown arena: " + input);
         }
         return arena;
     }
 
     @Override
     public List<String> suggest(CommandSender sender, String currentInput) {
-        return arenaManager.getArenaNames().stream()
-                .filter(name -> name.toLowerCase().startsWith(currentInput.toLowerCase()))
+        return manager.getArenaNames().stream()
+                .filter(name -> name.toLowerCase(Locale.ROOT)
+                        .startsWith(currentInput.toLowerCase(Locale.ROOT)))
                 .collect(Collectors.toList());
     }
 }
 ```
 
-Register it once with Commando:
+Register the adapter during initialization, before registering command objects that use it:
 
 ```java
 commando.registerAdapter(Arena.class, new ArenaAdapter(arenaManager));
 ```
 
-Now you can use `Arena` anywhere in your command methods with automatic tab-completion and error handling:
+Then use the type directly in a handler on a registered command object:
 
 ```java
 @Command(name = "arena delete", permission = "arena.admin")
 public void deleteArena(Player player, Arena arena) {
     arenaManager.delete(arena);
-    player.sendMessage("§aArena deleted: " + arena.getName());
+    player.sendMessage("Deleted arena: " + arena.getName());
 }
 ```
 
----
+`Arena` and `ArenaManager` represent your plugin's own classes. The containing command object needs access to `arenaManager`, for example through its constructor. Import Commando's `ArgumentAdapter` and the usual Java types (`List`, `Locale`, `Collectors`) and Bukkit `CommandSender`.
 
-### Paginated Help
+### Help menus
 
-Commando automatically builds permission-checked help menus for `/<command> help [page]`.
-
-#### Custom Help Formatting
-
-You can customize the layout, colors, and placeholders globally with `setPaginatorFormat`:
+Commando generates `/<command> help [page]` with entries filtered by the sender's permissions. For example, `/warp help` displays the first page of warp commands and `/warp help 2` requests the second page. Set the global appearance with `setPaginatorFormat` during initialization:
 
 ```java
 commando.setPaginatorFormat(
-    "&8------\n&eHelp %page% / %maxPages%",
-    "&e/%command% &7- %description%",
-    "&8------"
+        "&8------\n&eHelp %page% / %maxPages%",
+        "&e/%command% &7- %description%",
+        "&8------"
 );
 ```
 
-Or use the builder for complete control over headers, footers, last-page footers, and empty messages:
+For more control, use `HelpFormat.builder()`:
 
 ```java
 commando.setHelpFormat(HelpFormat.builder()
-    .header("&8&m----------------------------------------", "&eHelp for &6/%COMMAND% &7(&e%page%&7/&e%maxPages%&7)")
-    .entry("  &e/%syntax% &7- %description%")
-    .footer("&7Type &e/%command% help %nextPage% &7for more.", "&8&m----------------------------------------")
-    .lastPageFooter("&7End of help list.", "&8&m----------------------------------------")
-    .emptyMessage("&cNo commands available for /%command%.")
-    .build()
-);
+        .header("&6/%COMMAND% &7(%page%/%maxPages%)")
+        .entry("&e/%syntax% &7- %description%")
+        .footer("&7Next: /%command% help %nextPage%")
+        .lastPageFooter("&7End of help.")
+        .emptyMessage("&cNo available commands.")
+        .build());
 ```
 
-#### Help Placeholders
+#### Help placeholders
 
-| Placeholder | Where | Description |
-| :--- | :--- | :--- |
-| `%command%` / `%root%` | Header / Footer / Empty | Root command name (e.g. `warp`) |
-| `%COMMAND%` / `%ROOT%` | Header / Footer / Empty | Uppercase root command name (e.g. `WARP`) |
-| `%page%` | Header / Footer / Entry | Current page number |
-| `%maxPages%` / `%totalPages%` | Header / Footer / Entry | Total page count |
-| `%nextPage%` | Header / Footer | Next page number |
-| `%prevPage%` | Header / Footer | Previous page number |
-| `%totalEntries%` | Header / Footer | Total count of visible commands |
-| `%syntax%` / `%command%` | Entry | Full route syntax (e.g. `warp set <name>`) |
-| `%description%` | Entry | Command description (cleans up preceding ` - ` when blank) |
-| `%permission%` | Entry | Permission node required |
+| Placeholder | Available in | Meaning |
+| --- | --- | --- |
+| `%command%`, `%root%` | Header, footer, empty | Root command |
+| `%COMMAND%`, `%ROOT%` | Header, footer, empty | Uppercase root command |
+| `%page%` | Header, footer, entry | Active page |
+| `%maxPages%`, `%totalPages%` | Header, footer, entry | Total pages |
+| `%nextPage%` | Header, footer | Following page |
+| `%prevPage%` | Header, footer | Previous page |
+| `%totalEntries%` | Header, footer | Number of visible entries |
+| `%syntax%`, `%command%` | Entry | Full command path and arguments |
+| `%description%` | Entry | Handler description |
+| `%permission%` | Entry | Required permission |
 
-> Both `%placeholder%` and `{placeholder}` syntaxes work, and `&` color codes are converted automatically.
+Both `%placeholder%` and `{placeholder}` formats are accepted. Minecraft color codes prefixed with `&` are translated automatically.
 
-#### Custom `@Help` Methods
+#### Per-command help
 
-If you need custom handling for a specific root command's help route:
+Customize the help handler for a specific root command with `@Help`:
 
 ```java
 @Help(command = "warp", entriesPerPage = 5)
 public void onHelp(CommandSender sender, HelpPaginator help, int page) {
-    // Optionally customize formatting for this command only
-    help.setFormat("&8--- &eWarp Help &8---", "&6/%command% &7- %description%", "&8-----------------");
+    help.setFormat("&8--- &eWarp Help &8---", "&e/%syntax% &7%description%", "&8---");
     help.send(sender, page);
 }
 ```
 
----
+### Framework messages
 
-### Customizing Default Messages
-
-You can override standard framework messages during setup:
+Override common feedback messages during initialization (after creating the Commando instance):
 
 ```java
-commando.setPlayerOnlyMessage("&cOnly players can run this command.");
-commando.setNoPermissionMessage("&cYou do not have permission to do that.");
-commando.setCooldownMessage("&cPlease wait {seconds}s before using this command again.");
+commando.setPlayerOnlyMessage("&cThis command is only available to players.");
+commando.setNoPermissionMessage("&cYou cannot use this command.");
+commando.setCooldownMessage("&cTry again in {seconds} seconds.");
 ```
 
----
+## Building from source
+
+Clone the repository and build with Maven:
+
+```bash
+git clone https://github.com/stevanoac/Commando.git
+cd Commando
+mvn clean package
+```
+
+The compiled JAR is written to `target/`. Run `mvn test` to execute the test suite.
+
+## Contributing
+
+Bug reports, suggestions, and pull requests are welcome. If you encounter an issue, include your server version, Java version, and a minimal command example in a [GitHub issue](https://github.com/stevanoac/Commando/issues).
 
 ## License
 
-MIT
+Commando is distributed under the [MIT License](LICENSE).
