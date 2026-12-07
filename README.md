@@ -15,11 +15,16 @@ Commando is a lightweight command library for Spigot and Paper (1.8.8 – 1.21+)
 Add the dependency to your `pom.xml`:
 
 ```xml
+<repositories>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
 <dependency>
-    <groupId>dev.stevanoac</groupId>
+    <groupId>com.github.stevanoac</groupId>
     <artifactId>Commando</artifactId>
-    <version>1.0.0</version>
-    <scope>compile</scope>
+    <version>v1.0.0</version>
 </dependency>
 ```
 
