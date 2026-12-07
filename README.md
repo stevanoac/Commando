@@ -77,6 +77,15 @@ If you're considering ACF, Cloud, or Lamp, Commando offers a focused alternative
 | Help menus | Generate paginated, permission-aware help with configurable styling. |
 | Legacy support | Java 8 compilation target; designed for Spigot and Paper 1.8.8–1.21+. |
 
+| Traditional Bukkit handler | Commando handler |
+| :--- | :--- |
+| **29 lines** | **4 lines** |
+| █████████████████████████████ | ████ |
+
+**86% less command-handling boilerplate.**
+
+<sub>Illustrative handler comparison, excluding imports and registration.</sub>
+
 ## Installation
 
 Commando is available through JitPack. Add the repository and dependency inside the corresponding sections of your `pom.xml`.
