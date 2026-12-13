@@ -110,8 +110,9 @@ public class CommandTree {
     }
 
     public boolean execute(CommandSender sender, String label, String[] args) {
-        // Fallback or explicit help route: /<root> help [page]
-        if (args.length >= 1 && args[0].equalsIgnoreCase("help")) {
+        // Fallback or explicit help route: /<root> help [page]. Single-route commands like
+        // /ban <player> have no help menu, so "help" stays a normal argument there.
+        if (args.length >= 1 && args[0].equalsIgnoreCase("help") && hasSubcommands()) {
             RouteNode explicitHelp = rootNode.findChild("help");
             if (explicitHelp == null || !explicitHelp.hasHandler()) {
                 int page = 1;
@@ -169,8 +170,12 @@ public class CommandTree {
             return true;
         }
 
-        // Dispatch help paginator as default fallback
-        getPaginator().sendHelp(sender, 1);
+        // Dispatch help as default fallback, through the custom @Help handler when there is one
+        if (helpHandler != null) {
+            helpHandler.invoke(sender, getPaginator(), 1, framework.getPlugin().getLogger());
+        } else {
+            getPaginator().sendHelp(sender, 1);
+        }
         return true;
     }
 
@@ -214,7 +219,7 @@ public class CommandTree {
                 suggestions.addAll(child.getAliases());
             }
 
-            if (current == rootNode) {
+            if (current == rootNode && hasSubcommands()) {
                 suggestions.add("help");
             }
 
@@ -254,6 +259,10 @@ public class CommandTree {
         StringUtil.copyPartialMatches(tokenToComplete, suggestions, matchedList);
         Collections.sort(matchedList);
         return matchedList;
+    }
+
+    private boolean hasSubcommands() {
+        return !rootNode.getUniqueChildren().isEmpty();
     }
 
     public String getRootName() {

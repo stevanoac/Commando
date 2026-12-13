@@ -47,13 +47,10 @@ public class RouteNode {
 
     public void collectHelpEntries(List<HelpEntry> list) {
         if (handler != null) {
-            StringBuilder syntax = new StringBuilder(handler.getFullRoute());
-            for (ParameterResolver resolver : handler.getAdapterResolvers()) {
-                syntax.append(" <").append(resolver.getName()).append(">");
-            }
+            String syntax = handler.getFullRoute() + handler.getParameterSyntax();
 
             list.add(new HelpEntry(
-                    syntax.toString(),
+                    syntax,
                     handler.getDescription(),
                     handler.getPermission(),
                     handler.isConsole()

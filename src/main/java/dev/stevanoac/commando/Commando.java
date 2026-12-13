@@ -37,6 +37,9 @@ public class Commando {
     private String playerOnlyMessage = "&cThis command can only be executed by players.";
     private String noPermissionMessage = "&cYou do not have permission to execute this command.";
     private String cooldownMessage = "&cPlease wait {seconds}s before using this command again.";
+    private String missingArgumentMessage = "&cMissing required argument: <{argument}>\n&cUsage: {usage}";
+    private String invalidArgumentMessage = "&c{error}\n&cUsage: {usage}";
+    private String internalErrorMessage = "&cAn internal error occurred while executing this command.";
     private HelpFormat helpFormat = HelpFormat.defaultFormat();
 
     public Commando(Plugin plugin) {
@@ -421,6 +424,35 @@ public class Commando {
 
     public Commando setCooldownMessage(String cooldownMessage) {
         this.cooldownMessage = cooldownMessage;
+        return this;
+    }
+
+    public String getMissingArgumentMessage() {
+        return missingArgumentMessage;
+    }
+
+    /** Placeholders: {argument}, {usage}. Use \n for multiple lines. */
+    public Commando setMissingArgumentMessage(String missingArgumentMessage) {
+        this.missingArgumentMessage = missingArgumentMessage;
+        return this;
+    }
+
+    public String getInvalidArgumentMessage() {
+        return invalidArgumentMessage;
+    }
+
+    /** Placeholders: {error} (the adapter's message), {argument}, {input}, {usage}. Use \n for multiple lines. */
+    public Commando setInvalidArgumentMessage(String invalidArgumentMessage) {
+        this.invalidArgumentMessage = invalidArgumentMessage;
+        return this;
+    }
+
+    public String getInternalErrorMessage() {
+        return internalErrorMessage;
+    }
+
+    public Commando setInternalErrorMessage(String internalErrorMessage) {
+        this.internalErrorMessage = internalErrorMessage;
         return this;
     }
 

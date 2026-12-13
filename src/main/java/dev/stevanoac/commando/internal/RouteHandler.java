@@ -128,9 +128,13 @@ public class RouteHandler {
 
             // Adapter-backed parameter
             if (argIndex >= remainingArgs.length) {
-                String syntax = getUsageSyntax(label);
-                sender.sendMessage(ChatColor.RED + "Missing required argument: <" + resolver.getName() + ">");
-                sender.sendMessage(ChatColor.RED + "Usage: " + syntax);
+                if (resolver.isOptional()) {
+                    argsToPass[i] = null;
+                    continue;
+                }
+                send(sender, framework.getMissingArgumentMessage()
+                        .replace("{argument}", resolver.getName())
+                        .replace("{usage}", getUsageSyntax(label)));
                 return true;
             }
 
@@ -146,10 +150,12 @@ public class RouteHandler {
                 argsToPass[i] = parsed;
                 argIndex++;
             } catch (IllegalArgumentException e) {
-                String syntax = getUsageSyntax(label);
                 String errorMsg = (e.getMessage() != null) ? e.getMessage() : "Invalid parameter: " + raw;
-                sender.sendMessage(ChatColor.RED + errorMsg);
-                sender.sendMessage(ChatColor.RED + "Usage: " + syntax);
+                send(sender, framework.getInvalidArgumentMessage()
+                        .replace("{error}", errorMsg)
+                        .replace("{argument}", resolver.getName())
+                        .replace("{input}", raw)
+                        .replace("{usage}", getUsageSyntax(label)));
                 return true;
             }
         }
@@ -162,12 +168,19 @@ public class RouteHandler {
         } catch (InvocationTargetException e) {
             Throwable cause = (e.getCause() != null) ? e.getCause() : e;
             framework.getPlugin().getLogger().log(Level.SEVERE, "Exception executing command route: " + fullRoute, cause);
-            sender.sendMessage(ChatColor.RED + "An internal error occurred while executing this command.");
+            send(sender, framework.getInternalErrorMessage());
             return true;
         } catch (Exception e) {
             framework.getPlugin().getLogger().log(Level.SEVERE, "Failed to invoke command method: " + method.getName(), e);
-            sender.sendMessage(ChatColor.RED + "An internal error occurred while executing this command.");
+            send(sender, framework.getInternalErrorMessage());
             return true;
+        }
+    }
+
+    /** Sends a framework message, translating {@code &} codes and splitting on newlines. */
+    private static void send(CommandSender sender, String message) {
+        for (String line : ChatColor.translateAlternateColorCodes('&', message).split("\n")) {
+            sender.sendMessage(line);
         }
     }
 
@@ -175,10 +188,14 @@ public class RouteHandler {
         if (!usage.isEmpty()) {
             return ChatColor.translateAlternateColorCodes('&', usage.replace("{label}", label));
         }
+        return "/" + fullRoute + getParameterSyntax();
+    }
 
-        StringBuilder sb = new StringBuilder("/").append(fullRoute);
+    /** The argument part of the syntax, e.g. {@code " <player> [page]"}. */
+    public String getParameterSyntax() {
+        StringBuilder sb = new StringBuilder();
         for (ParameterResolver resolver : adapterResolvers) {
-            sb.append(" <").append(resolver.getName()).append(">");
+            sb.append(' ').append(resolver.getSyntax());
         }
         return sb.toString();
     }

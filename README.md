@@ -328,6 +328,20 @@ Parameters after the sender are converted from command input automatically. Miss
 | `String[]` | Remaining arguments |
 | `CommandArgs` | Raw argument access and helpers such as `joinArgs()` and `hasPermission()` |
 
+### Optional arguments
+
+Annotate a trailing parameter with `@Optional` to make it optional. It receives `null` when left out, so use an object type such as `Integer` or `Player`, not a primitive. Optional parameters keep their tab completion and appear as `[name]` in usage and help.
+
+```java
+@Command(name = "fly", permission = "fly.use")
+public void fly(Player sender, @Optional Player target) {
+    Player who = (target != null) ? target : sender;
+    who.setAllowFlight(!who.getAllowFlight());
+}
+```
+
+Commands with no subcommands, such as `/fly`, don't reserve `help`: it is neither suggested nor intercepted, so it stays free for arguments like player names.
+
 ### Custom argument adapters
 
 Implement `ArgumentAdapter<T>` to parse your own objects and supply completion suggestions. For example, a minigame plugin can resolve an arena by name:
@@ -438,7 +452,12 @@ Override common feedback messages during initialization (after creating the Comm
 commando.setPlayerOnlyMessage("&cThis command is only available to players.");
 commando.setNoPermissionMessage("&cYou cannot use this command.");
 commando.setCooldownMessage("&cTry again in {seconds} seconds.");
+commando.setMissingArgumentMessage("&cMissing <{argument}>\n&7Usage: {usage}");
+commando.setInvalidArgumentMessage("&c{error}\n&7Usage: {usage}");
+commando.setInternalErrorMessage("&cSomething went wrong.");
 ```
+
+Use `\n` to send several lines. The invalid-argument message also accepts `{input}`, the text the sender typed.
 
 ## Building from source
 

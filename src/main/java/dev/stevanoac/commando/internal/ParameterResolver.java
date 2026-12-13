@@ -1,5 +1,6 @@
 package dev.stevanoac.commando.internal;
 
+import dev.stevanoac.commando.annotation.Optional;
 import dev.stevanoac.commando.argument.CommandArgs;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -22,10 +23,16 @@ public class ParameterResolver {
     private final Type type;
     private final Class<?> targetClass;
     private final String name;
+    private final boolean optional;
 
     public ParameterResolver(Parameter parameter, int paramIndex) {
         Class<?> clazz = parameter.getType();
         this.targetClass = clazz;
+        this.optional = parameter.isAnnotationPresent(Optional.class);
+        if (optional && clazz.isPrimitive()) {
+            throw new IllegalArgumentException("@Optional parameter '" + parameter.getName()
+                    + "' must not be primitive; use the boxed type so it can be null.");
+        }
 
         if (paramIndex == 0 && clazz.equals(CommandSender.class)) {
             this.type = Type.SENDER;
@@ -80,5 +87,14 @@ public class ParameterResolver {
 
     public boolean isAdapter() {
         return type == Type.ADAPTER;
+    }
+
+    public boolean isOptional() {
+        return optional;
+    }
+
+    /** {@code <name>} for required arguments, {@code [name]} for optional ones. */
+    public String getSyntax() {
+        return optional ? "[" + name + "]" : "<" + name + ">";
     }
 }
