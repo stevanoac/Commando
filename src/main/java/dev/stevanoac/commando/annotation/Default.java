@@ -7,7 +7,8 @@ import java.lang.annotation.Target;
 
 /**
  * Marks a method as the fallback/default command handler
- * executed when arguments are empty or no subcommand matches.
+ * executed when arguments are empty or no subcommand matches. Words the method
+ * has no parameters for are answered with the usage message.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

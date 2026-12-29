@@ -162,12 +162,17 @@ public class CooldownManager implements Listener {
     }
 
     /**
-     * Cleans up cooldown data when a player leaves to prevent memory leaks.
+     * Drops every player's expired cooldowns when someone leaves, so memory doesn't grow.
+     * Active cooldowns are kept, so relogging doesn't reset them.
      *
      * @param event PlayerQuitEvent
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        clear(event.getPlayer().getUniqueId());
+        long now = System.currentTimeMillis();
+        cooldowns.values().removeIf(userCooldowns -> {
+            userCooldowns.values().removeIf(expiry -> now >= expiry);
+            return userCooldowns.isEmpty();
+        });
     }
 }

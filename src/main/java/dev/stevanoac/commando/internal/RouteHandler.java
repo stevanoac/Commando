@@ -76,10 +76,10 @@ public class RouteHandler {
         }
 
         // 3. Cooldown check
+        String cdKey = fullRoute.replace(' ', ':').toLowerCase();
         if (cooldown > 0 && sender instanceof Player) {
             Player player = (Player) sender;
             CooldownManager cdManager = framework.getCooldownManager();
-            String cdKey = fullRoute.replace(' ', ':').toLowerCase();
 
             if (cdManager.isOnCooldown(player.getUniqueId(), cdKey)) {
                 long remainingSec = cdManager.getRemainingSeconds(player.getUniqueId(), cdKey);
@@ -91,8 +91,6 @@ public class RouteHandler {
                 sender.sendMessage(ChatColor.translateAlternateColorCodes('&', msg));
                 return true;
             }
-
-            cdManager.applyCooldown(player.getUniqueId(), cdKey, cooldown);
         }
 
         // 4. Parameter Resolution
@@ -156,16 +154,28 @@ public class RouteHandler {
                 argIndex++;
             } catch (IllegalArgumentException e) {
                 String errorMsg = (e.getMessage() != null) ? e.getMessage() : "Invalid parameter: " + raw;
-                send(sender, framework.getInvalidArgumentMessage()
-                        .replace("{error}", errorMsg)
-                        .replace("{argument}", resolver.getName())
-                        .replace("{input}", raw)
-                        .replace("{usage}", getUsageSyntax(label)));
+                sendInvalidArgument(sender, label, framework, errorMsg, resolver.getName(), raw);
+                return true;
+            } catch (Exception e) {
+                framework.getPlugin().getLogger().log(Level.SEVERE, "Argument adapter for "
+                        + resolver.getTargetClass().getName() + " failed on command route: " + fullRoute, e);
+                send(sender, framework.getInternalErrorMessage());
                 return true;
             }
         }
 
-        // 5. Invoke method
+        if (argIndex < remainingArgs.length && allResolvers.stream().noneMatch(ParameterResolver::isCommandArgs)) {
+            String extra = remainingArgs[argIndex];
+            sendInvalidArgument(sender, label, framework, "Unexpected argument: " + extra, extra, extra);
+            return true;
+        }
+
+        // 5. Start the cooldown, now that the arguments are known to be valid
+        if (cooldown > 0 && sender instanceof Player) {
+            framework.getCooldownManager().applyCooldown(((Player) sender).getUniqueId(), cdKey, cooldown);
+        }
+
+        // 6. Invoke method
         try {
             method.setAccessible(true);
             method.invoke(instance, argsToPass);
@@ -180,6 +190,15 @@ public class RouteHandler {
             send(sender, framework.getInternalErrorMessage());
             return true;
         }
+    }
+
+    private void sendInvalidArgument(CommandSender sender, String label, Commando framework,
+                                     String error, String argument, String input) {
+        send(sender, framework.getInvalidArgumentMessage()
+                .replace("{error}", error)
+                .replace("{argument}", argument)
+                .replace("{input}", input)
+                .replace("{usage}", getUsageSyntax(label)));
     }
 
     /** Sends a framework message, translating {@code &} codes and splitting on newlines. */

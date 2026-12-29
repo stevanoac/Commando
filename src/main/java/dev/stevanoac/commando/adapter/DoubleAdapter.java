@@ -13,10 +13,13 @@ public class DoubleAdapter implements ArgumentAdapter<Double> {
     @Override
     public Double parse(CommandSender sender, String input) throws IllegalArgumentException {
         try {
-            return Double.parseDouble(input);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("'" + input + "' is not a valid decimal number.");
-        }
+            double value = Double.parseDouble(input);
+            // NaN and Infinity slip through range checks such as "amount <= 0"
+            if (Double.isFinite(value)) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {}
+        throw new IllegalArgumentException("'" + input + "' is not a valid decimal number.");
     }
 
     @Override

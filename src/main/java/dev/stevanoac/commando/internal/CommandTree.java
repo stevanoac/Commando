@@ -223,25 +223,13 @@ public class CommandTree {
 
             // If current node has a usable handler, suggest for its first adapter parameter
             if (current.hasHandler() && current.getHandler().canUse(sender)) {
-                List<ParameterResolver> adapters = current.getHandler().getAdapterResolvers();
-                if (!adapters.isEmpty()) {
-                    ArgumentAdapter<?> adapter = framework.getAdapter(adapters.get(0).getTargetClass());
-                    if (adapter != null) {
-                        suggestions.addAll(adapter.suggest(sender, tokenToComplete));
-                    }
-                }
+                suggestions.addAll(suggestArgument(current.getHandler(), 0, sender, tokenToComplete));
             }
         } else {
             // Path prefix already diverged into parameters of current node
             if (current.hasHandler() && current.getHandler().canUse(sender)) {
                 int argPos = pathPrefix.length - matched;
-                List<ParameterResolver> adapters = current.getHandler().getAdapterResolvers();
-                if (argPos >= 0 && argPos < adapters.size()) {
-                    ArgumentAdapter<?> adapter = framework.getAdapter(adapters.get(argPos).getTargetClass());
-                    if (adapter != null) {
-                        suggestions.addAll(adapter.suggest(sender, tokenToComplete));
-                    }
-                }
+                suggestions.addAll(suggestArgument(current.getHandler(), argPos, sender, tokenToComplete));
             }
         }
 
@@ -257,6 +245,16 @@ public class CommandTree {
         StringUtil.copyPartialMatches(tokenToComplete, suggestions, matchedList);
         Collections.sort(matchedList);
         return matchedList;
+    }
+
+    private List<String> suggestArgument(RouteHandler handler, int position, CommandSender sender, String token) {
+        List<ParameterResolver> resolvers = handler.getAdapterResolvers();
+        if (position >= resolvers.size()) {
+            return Collections.emptyList();
+        }
+        ArgumentAdapter<?> adapter = framework.getAdapter(resolvers.get(position).getTargetClass());
+        List<String> suggestions = (adapter != null) ? adapter.suggest(sender, token) : null;
+        return (suggestions != null) ? suggestions : Collections.emptyList();
     }
 
     /** Whether "help" opens the help menu: only with subcommands, and unless a route is named "help". */
