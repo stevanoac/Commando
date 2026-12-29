@@ -69,10 +69,20 @@ public class CommandTree {
 
     /**
      * @param classAnnotation settings the route inherits when it has none of its own, or null
+     * @throws IllegalArgumentException naming the method, if its signature or route cannot be used
      */
     public void registerRoute(String fullPath, Command annotation, Command classAnnotation, Method method, Object instance) {
-        RouteNode current = describeNode(fullPath, annotation);
+        try {
+            RouteHandler handler = createHandler(fullPath, annotation, classAnnotation, method, instance);
+            describeNode(fullPath, annotation).setHandler(handler);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Cannot register /" + fullPath + " (" + method.getDeclaringClass().getName()
+                    + "." + method.getName() + "): " + e.getMessage(), e);
+        }
+        cachedPaginator = null; // Invalidate cached paginator
+    }
 
+    private RouteHandler createHandler(String fullPath, Command annotation, Command classAnnotation, Method method, Object instance) {
         String routePermission = annotation.permission();
         String routePermMsg = annotation.permissionMessage();
         boolean routeConsole = annotation.console();
@@ -96,8 +106,13 @@ public class CommandTree {
                 annotation.usage()
         );
 
-        current.setHandler(handler);
-        cachedPaginator = null; // Invalidate cached paginator
+        for (ParameterResolver resolver : handler.getAdapterResolvers()) {
+            if (resolver.isAdapter() && framework.getAdapter(resolver.getTargetClass()) == null) {
+                throw new IllegalArgumentException("no ArgumentAdapter is registered for parameter type "
+                        + resolver.getTargetClass().getName() + ". Call registerAdapter before register.");
+            }
+        }
+        return handler;
     }
 
     public void setHelpHandler(HelpHandler helpHandler) {

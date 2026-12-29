@@ -84,7 +84,8 @@ public class Commando {
     }
 
     /**
-     * Retrieves the argument adapter registered for the given class type.
+     * Retrieves the argument adapter registered for exactly the given class type. An adapter for a
+     * parent type is not used, because it may return objects that are not of this type.
      *
      * @param type target class type
      * @return argument adapter or null if not found
@@ -107,13 +108,6 @@ public class Commando {
         if (type.equals(boolean.class)) return adapters.get(Boolean.class);
         if (type.equals(Boolean.class)) return adapters.get(boolean.class);
 
-        // Check polymorphic inheritance
-        for (Map.Entry<Class<?>, ArgumentAdapter<?>> entry : adapters.entrySet()) {
-            if (entry.getKey().isAssignableFrom(type)) {
-                return entry.getValue();
-            }
-        }
-
         return null;
     }
 
@@ -135,6 +129,7 @@ public class Commando {
      * Registers a pre-instantiated command handler object.
      *
      * @param commandInstance pre-instantiated command handler object
+     * @throws IllegalArgumentException if a route is already registered or a method signature is not supported
      */
     public void register(Object commandInstance) {
         Objects.requireNonNull(commandInstance, "Command instance cannot be null");
@@ -160,6 +155,11 @@ public class Commando {
 
         // Scan methods
         for (Method method : clazz.getDeclaredMethods()) {
+            // Compilers copy annotations onto the bridge methods they generate for generic parents
+            if (method.isBridge()) {
+                continue;
+            }
+
             // @Command on method
             if (method.isAnnotationPresent(Command.class)) {
                 Command methodAnno = method.getAnnotation(Command.class);
@@ -233,15 +233,49 @@ public class Commando {
 
     private void bindToBukkit(CommandTree tree) {
         String root = tree.getRootName();
-        unregister(root);
+        unbindFromBukkit(root);
 
         BukkitCommandWrapper wrapper = new BukkitCommandWrapper(plugin, tree);
-        commandMap.register(plugin.getName().toLowerCase(), wrapper);
+        String prefix = plugin.getName().toLowerCase() + ":";
+        org.bukkit.command.Command previous = commandMap.getCommand(root);
+        // Bukkit never replaces another command's name, but a name does win over another command's alias
+        boolean registered = commandMap.register(plugin.getName().toLowerCase(), wrapper);
         registeredWrappers.put(root, wrapper);
+
+        if (!registered) {
+            plugin.getLogger().warning("Another command is already registered as /" + root
+                    + ". Use /" + prefix + root + " instead.");
+        } else if (previous != null) {
+            plugin.getLogger().warning("/" + root + " was an alias of /" + previous.getName() + " and now runs "
+                    + plugin.getName() + "'s command.");
+        }
+        for (String alias : tree.getAliases()) {
+            if (!wrapper.getAliases().contains(alias)) {
+                plugin.getLogger().warning("Another command is already registered as /" + alias
+                        + ", an alias of /" + root + ". Use /" + prefix + alias + " instead.");
+            }
+        }
+    }
+
+    private void unbindFromBukkit(String root) {
+        BukkitCommandWrapper wrapper = registeredWrappers.remove(root);
+        if (wrapper == null || knownCommands == null) {
+            return;
+        }
+
+        List<String> labels = new ArrayList<>(wrapper.getTree().getAliases());
+        labels.add(root);
+        for (String label : labels) {
+            // Only where the entry is still ours; another plugin may hold the same name
+            knownCommands.remove(label, wrapper);
+            knownCommands.remove(plugin.getName().toLowerCase() + ":" + label, wrapper);
+        }
+        wrapper.unregister(commandMap);
     }
 
     /**
-     * Unregisters a command and all its aliases from Bukkit's CommandMap.
+     * Unregisters a command registered through this framework, with all its aliases and subcommands.
+     * Commands registered by anything else are left alone.
      *
      * @param commandName root command name to unregister
      */
@@ -251,20 +285,8 @@ public class Commando {
         }
 
         String lower = commandName.toLowerCase();
-        BukkitCommandWrapper wrapper = registeredWrappers.remove(lower);
-
-        if (knownCommands != null) {
-            knownCommands.remove(lower);
-            knownCommands.remove(plugin.getName().toLowerCase() + ":" + lower);
-
-            if (wrapper != null) {
-                for (String alias : wrapper.getAliases()) {
-                    knownCommands.remove(alias.toLowerCase());
-                    knownCommands.remove(plugin.getName().toLowerCase() + ":" + alias.toLowerCase());
-                }
-                wrapper.unregister(commandMap);
-            }
-        }
+        unbindFromBukkit(lower);
+        trees.remove(lower);
     }
 
     /**

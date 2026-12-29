@@ -2,6 +2,7 @@ package dev.stevanoac.commando.internal;
 
 import dev.stevanoac.commando.help.HelpEntry;
 
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -30,12 +31,18 @@ public class RouteNode {
             existing = new RouteNode(lower, this);
             children.put(lower, existing);
             uniqueChildren.add(existing);
+        } else if (!existing.token.equals(lower)) {
+            throw new IllegalArgumentException("'" + lower + "' is already an alias of " + existing.describe());
         }
         return existing;
     }
 
     public void addAlias(String alias, RouteNode childNode) {
         String lower = alias.toLowerCase();
+        RouteNode existing = children.get(lower);
+        if (existing != null && existing != childNode) {
+            throw new IllegalArgumentException("alias '" + lower + "' is already used by " + existing.describe());
+        }
         children.put(lower, childNode);
         if (!childNode.aliases.contains(lower)) {
             childNode.aliases.add(lower);
@@ -101,7 +108,19 @@ public class RouteNode {
     }
 
     public void setHandler(RouteHandler handler) {
+        if (this.handler != null) {
+            throw new IllegalArgumentException("the route is already registered by " + describe());
+        }
         this.handler = handler;
+    }
+
+    /** Names this node's method, or the first one below it, for error messages. */
+    private String describe() {
+        if (handler != null) {
+            Method method = handler.getMethod();
+            return "/" + handler.getFullRoute() + " (" + method.getDeclaringClass().getName() + "." + method.getName() + ")";
+        }
+        return uniqueChildren.isEmpty() ? "'" + token + "'" : uniqueChildren.get(0).describe();
     }
 
     public boolean hasHandler() {

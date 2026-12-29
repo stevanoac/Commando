@@ -50,6 +50,13 @@ public class RouteHandler {
         this.console = console && !(params.length > 0 && params[0].getType().equals(Player.class));
         for (int i = 0; i < params.length; i++) {
             ParameterResolver resolver = new ParameterResolver(params[i], i);
+            if (resolver.isVarargsString() && i < params.length - 1) {
+                throw new IllegalArgumentException("a String[] parameter takes all remaining words, so it must be last");
+            }
+            if (resolver.isAdapter() && !resolver.isOptional() && allResolvers.stream().anyMatch(ParameterResolver::isOptional)) {
+                throw new IllegalArgumentException("required parameter of type " + resolver.getTargetClass().getName()
+                        + " cannot follow an @Optional one");
+            }
             allResolvers.add(resolver);
             if (resolver.isAdapter() || resolver.isVarargsString()) {
                 adapterResolvers.add(resolver);

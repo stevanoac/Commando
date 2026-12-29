@@ -40,7 +40,7 @@ public class ParameterResolver {
         } else if (paramIndex == 0 && clazz.equals(Player.class)) {
             this.type = Type.PLAYER;
             this.name = "player";
-        } else if (paramIndex == 0 && clazz.equals(CommandArgs.class)) {
+        } else if (clazz.equals(CommandArgs.class)) {
             this.type = Type.COMMAND_ARGS;
             this.name = "args";
         } else if (clazz.equals(String[].class)) {
