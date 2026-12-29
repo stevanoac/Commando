@@ -152,6 +152,12 @@ public class Commando {
 
         Set<String> touchedRoots = new HashSet<>();
 
+        if (classRoute != null) {
+            String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase();
+            getOrCreateTree(rootToken).applyClassSettings(classRoute, classAnno);
+            touchedRoots.add(rootToken);
+        }
+
         // Scan methods
         for (Method method : clazz.getDeclaredMethods()) {
             // @Command on method
@@ -177,8 +183,8 @@ public class Commando {
                 }
 
                 String rootToken = fullRoute.trim().split("\\s+")[0].toLowerCase();
-                CommandTree tree = getOrCreateTree(rootToken, (classAnno != null) ? classAnno : methodAnno);
-                tree.registerRoute(fullRoute, methodAnno, method, commandInstance);
+                CommandTree tree = getOrCreateTree(rootToken);
+                tree.registerRoute(fullRoute, methodAnno, classAnno, method, commandInstance);
                 touchedRoots.add(rootToken);
             }
 
@@ -189,9 +195,9 @@ public class Commando {
                             + " requires a class-level @Command annotation to establish the root command context.");
                 }
                 String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase();
-                CommandTree tree = getOrCreateTree(rootToken, classAnno);
+                CommandTree tree = getOrCreateTree(rootToken);
                 Default defAnno = method.getAnnotation(Default.class);
-                tree.registerRoute(classRoute, createSyntheticCommand(defAnno, classAnno), method, commandInstance);
+                tree.registerRoute(classRoute, createSyntheticCommand(defAnno, classAnno), classAnno, method, commandInstance);
                 touchedRoots.add(rootToken);
             }
 
@@ -199,17 +205,11 @@ public class Commando {
             if (method.isAnnotationPresent(Help.class)) {
                 Help helpAnno = method.getAnnotation(Help.class);
                 String rootToken = helpAnno.command().trim().split("\\s+")[0].toLowerCase();
-                CommandTree tree = getOrCreateTree(rootToken, classAnno);
-                tree.setHelpHandler(new HelpHandler(method, commandInstance, helpAnno));
+                CommandTree tree = getOrCreateTree(rootToken);
+                tree.setHelpHandler(new HelpHandler(method, commandInstance, helpAnno,
+                        (classAnno != null) ? classAnno.permission() : ""));
                 touchedRoots.add(rootToken);
             }
-        }
-
-        // If class-level @Command had no explicit methods, register root route if class had a fallback
-        if (touchedRoots.isEmpty() && classRoute != null) {
-            String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase();
-            getOrCreateTree(rootToken, classAnno);
-            touchedRoots.add(rootToken);
         }
 
         // Bind and register in Bukkit's CommandMap
@@ -221,15 +221,11 @@ public class Commando {
         }
     }
 
-    private CommandTree getOrCreateTree(String rootName, Command fallbackAnno) {
+    private CommandTree getOrCreateTree(String rootName) {
         String lower = rootName.toLowerCase();
         CommandTree tree = trees.get(lower);
         if (tree == null) {
-            Command anno = fallbackAnno;
-            if (anno == null) {
-                anno = createEmptyCommand(rootName);
-            }
-            tree = new CommandTree(this, anno, lower);
+            tree = new CommandTree(this, lower);
             trees.put(lower, tree);
         }
         return tree;
@@ -281,31 +277,6 @@ public class Commando {
         registeredWrappers.clear();
         trees.clear();
         cooldownManager.clearAll();
-    }
-
-    private Command createEmptyCommand(final String name) {
-        return new Command() {
-            @Override
-            public Class<? extends java.lang.annotation.Annotation> annotationType() { return Command.class; }
-            @Override
-            public String name() { return name; }
-            @Override
-            public String value() { return name; }
-            @Override
-            public String[] aliases() { return new String[0]; }
-            @Override
-            public String permission() { return ""; }
-            @Override
-            public String permissionMessage() { return ""; }
-            @Override
-            public String description() { return ""; }
-            @Override
-            public String usage() { return ""; }
-            @Override
-            public boolean console() { return false; }
-            @Override
-            public long cooldown() { return 0; }
-        };
     }
 
     private Command createSyntheticCommand(final Default defAnno, final Command classAnno) {

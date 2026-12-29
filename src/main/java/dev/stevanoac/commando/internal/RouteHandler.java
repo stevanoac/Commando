@@ -41,12 +41,13 @@ public class RouteHandler {
         this.fullRoute = fullRoute;
         this.permission = permission != null ? permission : "";
         this.permissionMessage = permissionMessage != null ? permissionMessage : "";
-        this.console = console;
         this.cooldown = cooldown;
         this.description = description != null ? description : "";
         this.usage = usage != null ? usage : "";
 
         Parameter[] params = method.getParameters();
+        // A method whose sender is a Player can never run from the console
+        this.console = console && !(params.length > 0 && params[0].getType().equals(Player.class));
         for (int i = 0; i < params.length; i++) {
             ParameterResolver resolver = new ParameterResolver(params[i], i);
             allResolvers.add(resolver);
@@ -54,6 +55,10 @@ public class RouteHandler {
                 adapterResolvers.add(resolver);
             }
         }
+    }
+
+    public boolean canUse(CommandSender sender) {
+        return (console || sender instanceof Player) && (permission.isEmpty() || sender.hasPermission(permission));
     }
 
     public boolean execute(CommandSender sender, String label, String[] remainingArgs, Commando framework) {

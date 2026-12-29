@@ -37,6 +37,12 @@ public class BukkitCommandWrapper extends Command implements PluginIdentifiableC
         return tree.tabComplete(sender, alias, args);
     }
 
+    /** Bukkit hides commands that fail this check from tab completion and /help. */
+    @Override
+    public boolean testPermissionSilent(CommandSender sender) {
+        return tree.canUse(sender);
+    }
+
     public CommandTree getTree() {
         return tree;
     }

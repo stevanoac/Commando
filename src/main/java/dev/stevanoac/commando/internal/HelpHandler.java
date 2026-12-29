@@ -1,5 +1,6 @@
 package dev.stevanoac.commando.internal;
 
+import dev.stevanoac.commando.Commando;
 import dev.stevanoac.commando.annotation.Help;
 import dev.stevanoac.commando.help.HelpPaginator;
 import org.bukkit.ChatColor;
@@ -8,7 +9,6 @@ import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Invokes custom methods annotated with {@link Help}.
@@ -18,14 +18,20 @@ public class HelpHandler {
     private final Method method;
     private final Object instance;
     private final int entriesPerPage;
+    private final String permission;
 
-    public HelpHandler(Method method, Object instance, Help annotation) {
+    public HelpHandler(Method method, Object instance, Help annotation, String permission) {
         this.method = method;
         this.instance = instance;
         this.entriesPerPage = annotation.entriesPerPage();
+        this.permission = permission;
     }
 
-    public void invoke(CommandSender sender, HelpPaginator paginator, int page, Logger logger) {
+    public boolean isPermitted(CommandSender sender) {
+        return permission.isEmpty() || sender.hasPermission(permission);
+    }
+
+    public void invoke(CommandSender sender, HelpPaginator paginator, int page, Commando framework) {
         try {
             method.setAccessible(true);
             Class<?>[] paramTypes = method.getParameterTypes();
@@ -37,7 +43,7 @@ public class HelpHandler {
                     args[i] = sender;
                 } else if (type.equals(Player.class)) {
                     if (!(sender instanceof Player)) {
-                        sender.sendMessage(ChatColor.RED + "This command can only be executed by players.");
+                        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', framework.getPlayerOnlyMessage()));
                         return;
                     }
                     args[i] = sender;
@@ -50,7 +56,7 @@ public class HelpHandler {
 
             method.invoke(instance, args);
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Failed to invoke custom @Help handler " + method.getName(), e);
+            framework.getPlugin().getLogger().log(Level.SEVERE, "Failed to invoke custom @Help handler " + method.getName(), e);
             paginator.sendHelp(sender, page);
         }
     }

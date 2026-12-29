@@ -21,58 +21,68 @@ public class CommandTree {
 
     private final String rootName;
     private final List<String> aliases = new ArrayList<>();
-    private final String description;
-    private final String usage;
-    private final String permission;
-    private final String permissionMessage;
-    private final boolean console;
-    private final long cooldown;
+    private String description = "";
+    private String usage = "";
+    private String permissionMessage = "";
     private final Commando framework;
 
     private final RouteNode rootNode;
     private HelpHandler helpHandler;
     private HelpPaginator cachedPaginator;
 
-    public CommandTree(Commando framework, Command annotation, String rootName) {
+    public CommandTree(Commando framework, String rootName) {
         this.framework = Objects.requireNonNull(framework, "CommandFramework cannot be null");
         this.rootName = rootName.toLowerCase();
         this.rootNode = new RouteNode(this.rootName, null);
+    }
 
-        this.description = annotation.description();
-        this.usage = annotation.usage();
-        this.permission = annotation.permission();
-        this.permissionMessage = annotation.permissionMessage();
-        this.console = annotation.console();
-        this.cooldown = annotation.cooldown();
-
-        for (String alias : annotation.aliases()) {
-            this.aliases.add(alias.toLowerCase());
+    /** Applies the class-level settings that belong to the class's own path rather than to its routes. */
+    public void applyClassSettings(String classPath, Command classAnnotation) {
+        RouteNode node = describeNode(classPath, classAnnotation);
+        if (node == rootNode && permissionMessage.isEmpty()) {
+            permissionMessage = classAnnotation.permissionMessage();
         }
     }
 
-    public void registerRoute(String fullPath, Command annotation, Method method, Object instance) {
+    /** Finds or creates the node for a path, adding its aliases and, for the root, its description and usage. */
+    private RouteNode describeNode(String fullPath, Command annotation) {
         String[] tokens = fullPath.trim().split("\\s+");
-        if (tokens.length == 0) {
-            return;
-        }
-
-        RouteNode current = rootNode;
+        RouteNode node = rootNode;
         for (int i = 1; i < tokens.length; i++) {
-            current = current.getOrCreateChild(tokens[i]);
+            node = node.getOrCreateChild(tokens[i]);
         }
 
         for (String alias : annotation.aliases()) {
-            if (current.getParent() != null) {
-                current.getParent().addAlias(alias, current);
-            } else {
+            if (node != rootNode) {
+                node.getParent().addAlias(alias, node);
+            } else if (!aliases.contains(alias.toLowerCase())) {
                 aliases.add(alias.toLowerCase());
             }
         }
 
-        String routePermission = !annotation.permission().isEmpty() ? annotation.permission() : this.permission;
-        String routePermMsg = !annotation.permissionMessage().isEmpty() ? annotation.permissionMessage() : this.permissionMessage;
-        boolean routeConsole = annotation.console() || this.console;
-        long routeCooldown = annotation.cooldown() > 0 ? annotation.cooldown() : this.cooldown;
+        if (node == rootNode) {
+            description = description.isEmpty() ? annotation.description() : description;
+            usage = usage.isEmpty() ? annotation.usage() : usage;
+        }
+        return node;
+    }
+
+    /**
+     * @param classAnnotation settings the route inherits when it has none of its own, or null
+     */
+    public void registerRoute(String fullPath, Command annotation, Command classAnnotation, Method method, Object instance) {
+        RouteNode current = describeNode(fullPath, annotation);
+
+        String routePermission = annotation.permission();
+        String routePermMsg = annotation.permissionMessage();
+        boolean routeConsole = annotation.console();
+        long routeCooldown = annotation.cooldown();
+        if (classAnnotation != null) {
+            routePermission = !routePermission.isEmpty() ? routePermission : classAnnotation.permission();
+            routePermMsg = !routePermMsg.isEmpty() ? routePermMsg : classAnnotation.permissionMessage();
+            routeConsole = routeConsole || classAnnotation.console();
+            routeCooldown = routeCooldown > 0 ? routeCooldown : classAnnotation.cooldown();
+        }
 
         RouteHandler handler = new RouteHandler(
                 method,
@@ -112,23 +122,15 @@ public class CommandTree {
     public boolean execute(CommandSender sender, String label, String[] args) {
         // Fallback or explicit help route: /<root> help [page]. Single-route commands like
         // /ban <player> have no help menu, so "help" stays a normal argument there.
-        if (args.length >= 1 && args[0].equalsIgnoreCase("help") && hasSubcommands()) {
-            RouteNode explicitHelp = rootNode.findChild("help");
-            if (explicitHelp == null || !explicitHelp.hasHandler()) {
-                int page = 1;
-                if (args.length >= 2) {
-                    try {
-                        page = Integer.parseInt(args[1]);
-                    } catch (NumberFormatException ignored) {}
-                }
-
-                if (helpHandler != null) {
-                    helpHandler.invoke(sender, getPaginator(), page, framework.getPlugin().getLogger());
-                } else {
-                    getPaginator().sendHelp(sender, page);
-                }
-                return true;
+        if (args.length >= 1 && args[0].equalsIgnoreCase("help") && hasHelpMenu()) {
+            int page = 1;
+            if (args.length >= 2) {
+                try {
+                    page = Integer.parseInt(args[1]);
+                } catch (NumberFormatException ignored) {}
             }
+            showHelp(sender, page);
+            return true;
         }
 
         // Traverse path-tree
@@ -157,26 +159,29 @@ public class CommandTree {
             return rootNode.getHandler().execute(sender, label, args, framework);
         }
 
-        // Console check before showing help
-        if (!console && !(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', framework.getPlayerOnlyMessage()));
-            return true;
-        }
-
-        // Permission check before showing help
-        if (!permission.isEmpty() && !sender.hasPermission(permission)) {
-            String permMsg = !permissionMessage.isEmpty() ? permissionMessage : framework.getNoPermissionMessage();
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', permMsg));
-            return true;
-        }
-
-        // Dispatch help as default fallback, through the custom @Help handler when there is one
-        if (helpHandler != null) {
-            helpHandler.invoke(sender, getPaginator(), 1, framework.getPlugin().getLogger());
-        } else {
-            getPaginator().sendHelp(sender, 1);
-        }
+        // Dispatch help as default fallback
+        showHelp(sender, 1);
         return true;
+    }
+
+    /** Shows help to senders who can use at least one route, through the custom @Help handler when they may use it. */
+    private void showHelp(CommandSender sender, int page) {
+        if (!canUse(sender)) {
+            String message = !permissionMessage.isEmpty() ? permissionMessage : framework.getNoPermissionMessage();
+            if (!(sender instanceof Player) && !rootNode.anyHandler(RouteHandler::isConsole)) {
+                message = framework.getPlayerOnlyMessage();
+            }
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', message));
+        } else if (helpHandler != null && helpHandler.isPermitted(sender)) {
+            helpHandler.invoke(sender, getPaginator(), page, framework);
+        } else {
+            getPaginator().sendHelp(sender, page);
+        }
+    }
+
+    /** Whether the sender can run at least one route. A tree without routes has nothing to restrict. */
+    public boolean canUse(CommandSender sender) {
+        return rootNode.anyHandler(handler -> handler.canUse(sender)) || !rootNode.anyHandler(handler -> true);
     }
 
     public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
@@ -206,25 +211,18 @@ public class CommandTree {
         if (matched == pathPrefix.length) {
             // Suggest child subcommands
             for (RouteNode child : current.getUniqueChildren()) {
-                if (child.hasHandler()) {
-                    RouteHandler h = child.getHandler();
-                    if (!h.isConsole() && !(sender instanceof Player)) {
-                        continue;
-                    }
-                    if (!h.getPermission().isEmpty() && !sender.hasPermission(h.getPermission())) {
-                        continue;
-                    }
+                if (child.anyHandler(handler -> handler.canUse(sender))) {
+                    suggestions.add(child.getToken());
+                    suggestions.addAll(child.getAliases());
                 }
-                suggestions.add(child.getToken());
-                suggestions.addAll(child.getAliases());
             }
 
-            if (current == rootNode && hasSubcommands()) {
+            if (current == rootNode && hasHelpMenu() && canUse(sender)) {
                 suggestions.add("help");
             }
 
-            // If current node has a handler, suggest for its first adapter parameter
-            if (current.hasHandler()) {
+            // If current node has a usable handler, suggest for its first adapter parameter
+            if (current.hasHandler() && current.getHandler().canUse(sender)) {
                 List<ParameterResolver> adapters = current.getHandler().getAdapterResolvers();
                 if (!adapters.isEmpty()) {
                     ArgumentAdapter<?> adapter = framework.getAdapter(adapters.get(0).getTargetClass());
@@ -235,7 +233,7 @@ public class CommandTree {
             }
         } else {
             // Path prefix already diverged into parameters of current node
-            if (current.hasHandler()) {
+            if (current.hasHandler() && current.getHandler().canUse(sender)) {
                 int argPos = pathPrefix.length - matched;
                 List<ParameterResolver> adapters = current.getHandler().getAdapterResolvers();
                 if (argPos >= 0 && argPos < adapters.size()) {
@@ -248,7 +246,7 @@ public class CommandTree {
         }
 
         // Special help page tab-completion: /<root> help [page]
-        if (pathPrefix.length == 1 && pathPrefix[0].equalsIgnoreCase("help")) {
+        if (pathPrefix.length == 1 && pathPrefix[0].equalsIgnoreCase("help") && hasHelpMenu() && canUse(sender)) {
             int totalPages = getPaginator().getTotalPages(sender);
             for (int p = 1; p <= totalPages; p++) {
                 suggestions.add(String.valueOf(p));
@@ -261,8 +259,10 @@ public class CommandTree {
         return matchedList;
     }
 
-    private boolean hasSubcommands() {
-        return !rootNode.getUniqueChildren().isEmpty();
+    /** Whether "help" opens the help menu: only with subcommands, and unless a route is named "help". */
+    private boolean hasHelpMenu() {
+        RouteNode explicitHelp = rootNode.findChild("help");
+        return !rootNode.getUniqueChildren().isEmpty() && (explicitHelp == null || !explicitHelp.hasHandler());
     }
 
     public String getRootName() {

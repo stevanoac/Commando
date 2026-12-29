@@ -3,6 +3,7 @@ package dev.stevanoac.commando.internal;
 import dev.stevanoac.commando.help.HelpEntry;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * Trie / Prefix-tree node representing a token in a whitespace-separated command path.
@@ -60,6 +61,19 @@ public class RouteNode {
         for (RouteNode child : uniqueChildren) {
             child.collectHelpEntries(list);
         }
+    }
+
+    /** Whether this node or any node below it has a handler matching the condition. */
+    public boolean anyHandler(Predicate<RouteHandler> condition) {
+        if (handler != null && condition.test(handler)) {
+            return true;
+        }
+        for (RouteNode child : uniqueChildren) {
+            if (child.anyHandler(condition)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public String getToken() {
