@@ -108,7 +108,7 @@ Commando is available through JitPack. Add the repository and dependency inside 
     <dependency>
         <groupId>com.github.stevanoac</groupId>
         <artifactId>Commando</artifactId>
-        <version>v1.0.4</version>
+        <version>v1.0.5</version>
     </dependency>
 </dependencies>
 ```
@@ -117,7 +117,7 @@ If your POM already contains these sections, add the entries to the existing sec
 
 See the [JitPack page](https://jitpack.io/#stevanoac/Commando) for available versions.
 
-> This README describes the next version. Features marked **Unreleased** are not in `v1.0.4`. See [Upgrading from v1.0.4](#upgrading-from-v104-unreleased) for what else will change.
+> Already using `v1.0.4`? Some plugins need small changes. See [Upgrading from v1.0.4](#upgrading-from-v104).
 
 ### Shading and relocation
 
@@ -355,8 +355,6 @@ Java drops parameter names when compiling, so usage shows the type, such as `/wa
 
 ### Optional arguments
 
-**Unreleased:** not in `v1.0.4`.
-
 Annotate a trailing parameter with `@Optional` to make it optional. It receives `null` when left out, so use an object type such as `Integer` or `Player`, not a primitive. Optional parameters keep their tab completion and appear as `[name]` in usage and help.
 
 ```java
@@ -481,8 +479,6 @@ Override common feedback messages during initialization (after creating the Comm
 commando.setPlayerOnlyMessage("&cThis command is only available to players.");
 commando.setNoPermissionMessage("&cYou cannot use this command.");
 commando.setCooldownMessage("&cTry again in {seconds} seconds.");
-
-// Unreleased: not in v1.0.4
 commando.setMissingArgumentMessage("&cMissing <{argument}>\n&7Usage: {usage}");
 commando.setInvalidArgumentMessage("&c{error}\n&7Usage: {usage}");
 commando.setInternalErrorMessage("&cSomething went wrong.");
@@ -496,9 +492,9 @@ Commando never replaces another plugin's command. If the name is taken, it logs 
 
 Registering the same route twice throws an exception naming both methods. To register a command object again, call `commando.unregister("warp")` first.
 
-## Upgrading from v1.0.4 (unreleased)
+## Upgrading from v1.0.4
 
-These changes will be in the next version:
+These changes in `v1.0.5` may affect your plugin:
 
 - **Permissions:** settings no longer leak between classes or methods that share a root. A route that was only protected by another method's permission is now open, so check that each route has its own.
 - **Aliases:** an alias on a subcommand no longer creates a command of its own.
