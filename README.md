@@ -117,6 +117,8 @@ If your POM already contains these sections, add the entries to the existing sec
 
 See the [JitPack page](https://jitpack.io/#stevanoac/Commando) for available versions.
 
+> This README describes the next version. Features marked **Unreleased** are not in `v1.0.4`. See [Upgrading from v1.0.4](#upgrading-from-v104-unreleased) for what else will change.
+
 ### Shading and relocation
 
 Commando is a library, not a standalone server plugin. Bundle it into your plugin JAR with Maven Shade, and relocate its packages to avoid clashes with other plugins that include the library. Add the following inside `<build><plugins>` in your POM, or merge the relocation into your existing Shade configuration.
@@ -236,6 +238,10 @@ Commands can be grouped under a class-level root or defined using full method-le
 | `cooldown = 5` | Applies a five-second cooldown. |
 | `console = true` | Allows console execution with a `CommandSender` handler. |
 
+A class-level `permission`, `permissionMessage`, `cooldown` or `console` applies to the routes in that class. Several classes can share a root, and each keeps its own settings. Settings on a method apply to that method only.
+
+A cooldown starts when the handler runs, so mistyped arguments don't trigger it. Cooldowns survive relogging, but not a server restart.
+
 ### Grouped commands, permissions and cooldowns
 
 For larger plugins, group related commands into a single class. This example shows a warp command structure using permissions, cooldowns, constructor injection, and a console-friendly handler:
@@ -320,7 +326,7 @@ Parameters after the sender are converted from command input automatically. Miss
 
 | Type | Purpose |
 | --- | --- |
-| `String` | A text argument |
+| `String` | A single word |
 | `int`, `Integer` | Whole numbers |
 | `double`, `Double` | Decimal numbers |
 | `boolean`, `Boolean` | Boolean values |
@@ -328,7 +334,28 @@ Parameters after the sender are converted from command input automatically. Miss
 | `String[]` | Remaining arguments |
 | `CommandArgs` | Raw argument access and helpers such as `joinArgs()` and `hasPermission()` |
 
+`String[]` must be the last parameter. Any other type needs a [custom adapter](#custom-argument-adapters). Without one, `register` throws an exception naming the method and type.
+
+Extra words are answered with the usage message, unless the handler takes `String[]` or `CommandArgs`. This includes `@Default` handlers, so add a `String[]` parameter to handle unknown subcommands yourself.
+
+#### Argument names in usage messages
+
+Java drops parameter names when compiling, so usage shows the type, such as `/warp set <string>`. To show the real name, as in `/warp set <warpName>`, compile your plugin with `-parameters`:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <version>3.11.0</version>
+    <configuration>
+        <parameters>true</parameters>
+    </configuration>
+</plugin>
+```
+
 ### Optional arguments
+
+**Unreleased:** not in `v1.0.4`.
 
 Annotate a trailing parameter with `@Optional` to make it optional. It receives `null` when left out, so use an object type such as `Integer` or `Player`, not a primitive. Optional parameters keep their tab completion and appear as `[name]` in usage and help.
 
@@ -373,7 +400,7 @@ public class ArenaAdapter implements ArgumentAdapter<Arena> {
 }
 ```
 
-Register the adapter during initialization, before registering command objects that use it:
+An adapter is used only for the exact type it is registered for, not for subclasses. Register it during initialization, before registering command objects that use it:
 
 ```java
 commando.registerAdapter(Arena.class, new ArenaAdapter(arenaManager));
@@ -393,7 +420,7 @@ public void deleteArena(Player player, Arena arena) {
 
 ### Help menus
 
-Commando generates `/<command> help [page]` with entries filtered by the sender's permissions. For example, `/warp help` displays the first page of warp commands and `/warp help 2` requests the second page. Set the global appearance with `setPaginatorFormat` during initialization:
+Commando generates `/<command> help [page]` with entries filtered by the sender's permissions. For example, `/warp help` displays the first page of warp commands and `/warp help 2` requests the second page. Senders who can't use any of the command's routes get the no-permission message instead. Set the global appearance with `setPaginatorFormat` during initialization:
 
 ```java
 commando.setPaginatorFormat(
@@ -444,6 +471,8 @@ public void onHelp(CommandSender sender, HelpPaginator help, int page) {
 }
 ```
 
+If the class containing the `@Help` method has a class-level permission, senders without it see the built-in help instead.
+
 ### Framework messages
 
 Override common feedback messages during initialization (after creating the Commando instance):
@@ -452,12 +481,32 @@ Override common feedback messages during initialization (after creating the Comm
 commando.setPlayerOnlyMessage("&cThis command is only available to players.");
 commando.setNoPermissionMessage("&cYou cannot use this command.");
 commando.setCooldownMessage("&cTry again in {seconds} seconds.");
+
+// Unreleased: not in v1.0.4
 commando.setMissingArgumentMessage("&cMissing <{argument}>\n&7Usage: {usage}");
 commando.setInvalidArgumentMessage("&c{error}\n&7Usage: {usage}");
 commando.setInternalErrorMessage("&cSomething went wrong.");
 ```
 
-Use `\n` to send several lines. The invalid-argument message also accepts `{input}`, the text the sender typed.
+Use `\n` to send several lines. The invalid-argument message also accepts `{input}`, the text the sender typed, and is used for unexpected extra words too.
+
+### Name clashes
+
+Commando never replaces another plugin's command. If the name is taken, it logs a warning and your command stays available as `/yourplugin:command`. This also applies to a command declared in your own `plugin.yml`, so don't declare Commando's commands there.
+
+Registering the same route twice throws an exception naming both methods. To register a command object again, call `commando.unregister("warp")` first.
+
+## Upgrading from v1.0.4 (unreleased)
+
+These changes will be in the next version:
+
+- **Permissions:** settings no longer leak between classes or methods that share a root. A route that was only protected by another method's permission is now open, so check that each route has its own.
+- **Aliases:** an alias on a subcommand no longer creates a command of its own.
+- **Arguments:** extra words show the usage message instead of being ignored, and `NaN` and `Infinity` are rejected as numbers.
+- **Cooldowns:** relogging no longer clears them. Use `commando.getCooldownManager().clear(uuid)` to do that yourself.
+- **Registration:** duplicate routes and unsupported parameter types throw an exception. Adapters must be registered first, and match the exact type.
+- **Name clashes:** commands registered by Bukkit or other plugins are no longer replaced, and `unregister` only removes commands registered through the same `Commando` instance.
+- **`@Completer`** is deprecated. It never had any effect; use an adapter's `suggest` method.
 
 ## Building from source
 

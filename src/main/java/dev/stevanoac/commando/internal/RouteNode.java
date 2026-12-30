@@ -20,12 +20,12 @@ public class RouteNode {
     private RouteHandler handler;
 
     public RouteNode(String token, RouteNode parent) {
-        this.token = token.toLowerCase();
+        this.token = token.toLowerCase(Locale.ROOT);
         this.parent = parent;
     }
 
     public RouteNode getOrCreateChild(String childToken) {
-        String lower = childToken.toLowerCase();
+        String lower = childToken.toLowerCase(Locale.ROOT);
         RouteNode existing = children.get(lower);
         if (existing == null) {
             existing = new RouteNode(lower, this);
@@ -38,7 +38,7 @@ public class RouteNode {
     }
 
     public void addAlias(String alias, RouteNode childNode) {
-        String lower = alias.toLowerCase();
+        String lower = alias.toLowerCase(Locale.ROOT);
         RouteNode existing = children.get(lower);
         if (existing != null && existing != childNode) {
             throw new IllegalArgumentException("alias '" + lower + "' is already used by " + existing.describe());
@@ -50,7 +50,7 @@ public class RouteNode {
     }
 
     public RouteNode findChild(String childToken) {
-        return children.get(childToken.toLowerCase());
+        return children.get(childToken.toLowerCase(Locale.ROOT));
     }
 
     public void collectHelpEntries(List<HelpEntry> list) {

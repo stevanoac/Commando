@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Built-in adapter for resolving online Bukkit Player entities.
@@ -26,14 +27,14 @@ public class PlayerAdapter implements ArgumentAdapter<Player> {
 
     @Override
     public List<String> suggest(CommandSender sender, String currentInput) {
-        String lower = currentInput.toLowerCase();
+        String lower = currentInput.toLowerCase(Locale.ROOT);
         List<String> matched = new ArrayList<>();
 
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (sender instanceof Player && !((Player) sender).canSee(online)) {
                 continue;
             }
-            if (online.getName().toLowerCase().startsWith(lower)) {
+            if (online.getName().toLowerCase(Locale.ROOT).startsWith(lower)) {
                 matched.add(online.getName());
             }
         }

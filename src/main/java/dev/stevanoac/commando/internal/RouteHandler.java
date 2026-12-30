@@ -83,7 +83,7 @@ public class RouteHandler {
         }
 
         // 3. Cooldown check
-        String cdKey = fullRoute.replace(' ', ':').toLowerCase();
+        String cdKey = fullRoute.replace(' ', ':').toLowerCase(Locale.ROOT);
         if (cooldown > 0 && sender instanceof Player) {
             Player player = (Player) sender;
             CooldownManager cdManager = framework.getCooldownManager();

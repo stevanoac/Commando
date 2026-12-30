@@ -6,6 +6,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Parameter;
+import java.util.Locale;
 
 /**
  * Metadata describing how a method parameter should be resolved and injected.
@@ -50,7 +51,7 @@ public class ParameterResolver {
             this.type = Type.ADAPTER;
             String paramName = parameter.isNamePresent() ? parameter.getName() : null;
             if (paramName == null || paramName.startsWith("arg")) {
-                this.name = clazz.getSimpleName().toLowerCase();
+                this.name = clazz.getSimpleName().toLowerCase(Locale.ROOT);
             } else {
                 this.name = paramName;
             }

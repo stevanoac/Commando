@@ -5,6 +5,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -37,7 +38,7 @@ public class CooldownManager implements Listener {
             return false;
         }
 
-        String normalizedKey = commandKey.toLowerCase();
+        String normalizedKey = commandKey.toLowerCase(Locale.ROOT);
         Long expiry = userCooldowns.get(normalizedKey);
         if (expiry == null) {
             return false;
@@ -71,14 +72,14 @@ public class CooldownManager implements Listener {
             return 0L;
         }
 
-        Long expiry = userCooldowns.get(commandKey.toLowerCase());
+        Long expiry = userCooldowns.get(commandKey.toLowerCase(Locale.ROOT));
         if (expiry == null) {
             return 0L;
         }
 
         long remaining = expiry - System.currentTimeMillis();
         if (remaining <= 0) {
-            userCooldowns.remove(commandKey.toLowerCase());
+            userCooldowns.remove(commandKey.toLowerCase(Locale.ROOT));
             return 0L;
         }
 
@@ -123,7 +124,7 @@ public class CooldownManager implements Listener {
 
         long expiryTime = System.currentTimeMillis() + (seconds * 1000L);
         cooldowns.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
-                .put(commandKey.toLowerCase(), expiryTime);
+                .put(commandKey.toLowerCase(Locale.ROOT), expiryTime);
     }
 
     /**
@@ -139,7 +140,7 @@ public class CooldownManager implements Listener {
 
         Map<String, Long> userCooldowns = cooldowns.get(uuid);
         if (userCooldowns != null) {
-            userCooldowns.remove(commandKey.toLowerCase());
+            userCooldowns.remove(commandKey.toLowerCase(Locale.ROOT));
         }
     }
 

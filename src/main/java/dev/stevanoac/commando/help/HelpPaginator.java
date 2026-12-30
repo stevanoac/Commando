@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Handles paginated help generation and rendering for command routes.
@@ -157,10 +158,10 @@ public class HelpPaginator {
         int prevPage = Math.max(page - 1, 1);
 
         String result = template
-                .replace("%COMMAND%", rootCommand.toUpperCase())
-                .replace("{COMMAND}", rootCommand.toUpperCase())
-                .replace("%ROOT%", rootCommand.toUpperCase())
-                .replace("{ROOT}", rootCommand.toUpperCase())
+                .replace("%COMMAND%", rootCommand.toUpperCase(Locale.ROOT))
+                .replace("{COMMAND}", rootCommand.toUpperCase(Locale.ROOT))
+                .replace("%ROOT%", rootCommand.toUpperCase(Locale.ROOT))
+                .replace("{ROOT}", rootCommand.toUpperCase(Locale.ROOT))
                 .replace("%command%", rootCommand)
                 .replace("{command}", rootCommand)
                 .replace("%root%", rootCommand)
@@ -196,8 +197,8 @@ public class HelpPaginator {
         }
 
         result = result
-                .replace("%COMMAND%", rootCommand.toUpperCase())
-                .replace("{COMMAND}", rootCommand.toUpperCase())
+                .replace("%COMMAND%", rootCommand.toUpperCase(Locale.ROOT))
+                .replace("{COMMAND}", rootCommand.toUpperCase(Locale.ROOT))
                 .replace("%root%", rootCommand)
                 .replace("{root}", rootCommand)
                 .replace("%syntax%", entry.getSyntax())

@@ -32,7 +32,7 @@ public class CommandTree {
 
     public CommandTree(Commando framework, String rootName) {
         this.framework = Objects.requireNonNull(framework, "CommandFramework cannot be null");
-        this.rootName = rootName.toLowerCase();
+        this.rootName = rootName.toLowerCase(Locale.ROOT);
         this.rootNode = new RouteNode(this.rootName, null);
     }
 
@@ -55,8 +55,8 @@ public class CommandTree {
         for (String alias : annotation.aliases()) {
             if (node != rootNode) {
                 node.getParent().addAlias(alias, node);
-            } else if (!aliases.contains(alias.toLowerCase())) {
-                aliases.add(alias.toLowerCase());
+            } else if (!aliases.contains(alias.toLowerCase(Locale.ROOT))) {
+                aliases.add(alias.toLowerCase(Locale.ROOT));
             }
         }
 

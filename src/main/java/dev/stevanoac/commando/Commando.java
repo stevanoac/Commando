@@ -148,7 +148,7 @@ public class Commando {
         Set<String> touchedRoots = new HashSet<>();
 
         if (classRoute != null) {
-            String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase();
+            String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
             getOrCreateTree(rootToken).applyClassSettings(classRoute, classAnno);
             touchedRoots.add(rootToken);
         }
@@ -169,7 +169,7 @@ public class Commando {
                 if (classRoute != null) {
                     if (methodRoute.isEmpty()) {
                         fullRoute = classRoute;
-                    } else if (methodRoute.equalsIgnoreCase(classRoute) || methodRoute.toLowerCase().startsWith(classRoute.toLowerCase() + " ")) {
+                    } else if (methodRoute.equalsIgnoreCase(classRoute) || methodRoute.toLowerCase(Locale.ROOT).startsWith(classRoute.toLowerCase(Locale.ROOT) + " ")) {
                         fullRoute = methodRoute;
                     } else {
                         fullRoute = classRoute + " " + methodRoute;
@@ -182,7 +182,7 @@ public class Commando {
                     fullRoute = methodRoute;
                 }
 
-                String rootToken = fullRoute.trim().split("\\s+")[0].toLowerCase();
+                String rootToken = fullRoute.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
                 CommandTree tree = getOrCreateTree(rootToken);
                 tree.registerRoute(fullRoute, methodAnno, classAnno, method, commandInstance);
                 touchedRoots.add(rootToken);
@@ -194,7 +194,7 @@ public class Commando {
                     throw new IllegalArgumentException("@Default method " + method.getName() + " in " + clazz.getName()
                             + " requires a class-level @Command annotation to establish the root command context.");
                 }
-                String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase();
+                String rootToken = classRoute.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
                 CommandTree tree = getOrCreateTree(rootToken);
                 Default defAnno = method.getAnnotation(Default.class);
                 tree.registerRoute(classRoute, createSyntheticCommand(defAnno, classAnno), classAnno, method, commandInstance);
@@ -204,7 +204,7 @@ public class Commando {
             // @Help on method
             if (method.isAnnotationPresent(Help.class)) {
                 Help helpAnno = method.getAnnotation(Help.class);
-                String rootToken = helpAnno.command().trim().split("\\s+")[0].toLowerCase();
+                String rootToken = helpAnno.command().trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
                 CommandTree tree = getOrCreateTree(rootToken);
                 tree.setHelpHandler(new HelpHandler(method, commandInstance, helpAnno,
                         (classAnno != null) ? classAnno.permission() : ""));
@@ -222,7 +222,7 @@ public class Commando {
     }
 
     private CommandTree getOrCreateTree(String rootName) {
-        String lower = rootName.toLowerCase();
+        String lower = rootName.toLowerCase(Locale.ROOT);
         CommandTree tree = trees.get(lower);
         if (tree == null) {
             tree = new CommandTree(this, lower);
@@ -236,10 +236,10 @@ public class Commando {
         unbindFromBukkit(root);
 
         BukkitCommandWrapper wrapper = new BukkitCommandWrapper(plugin, tree);
-        String prefix = plugin.getName().toLowerCase() + ":";
+        String prefix = plugin.getName().toLowerCase(Locale.ROOT) + ":";
         org.bukkit.command.Command previous = commandMap.getCommand(root);
         // Bukkit never replaces another command's name, but a name does win over another command's alias
-        boolean registered = commandMap.register(plugin.getName().toLowerCase(), wrapper);
+        boolean registered = commandMap.register(plugin.getName().toLowerCase(Locale.ROOT), wrapper);
         registeredWrappers.put(root, wrapper);
 
         if (!registered) {
@@ -268,7 +268,7 @@ public class Commando {
         for (String label : labels) {
             // Only where the entry is still ours; another plugin may hold the same name
             knownCommands.remove(label, wrapper);
-            knownCommands.remove(plugin.getName().toLowerCase() + ":" + label, wrapper);
+            knownCommands.remove(plugin.getName().toLowerCase(Locale.ROOT) + ":" + label, wrapper);
         }
         wrapper.unregister(commandMap);
     }
@@ -284,7 +284,7 @@ public class Commando {
             return;
         }
 
-        String lower = commandName.toLowerCase();
+        String lower = commandName.toLowerCase(Locale.ROOT);
         unbindFromBukkit(lower);
         trees.remove(lower);
     }

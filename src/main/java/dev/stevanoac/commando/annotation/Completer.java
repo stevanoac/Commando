@@ -7,7 +7,11 @@ import java.lang.annotation.Target;
 
 /**
  * Marks a method as providing tab-completions for a command or subcommand.
+ *
+ * @deprecated This annotation has never had any effect. Implement
+ * {@link dev.stevanoac.commando.adapter.ArgumentAdapter#suggest} for the argument's type instead.
  */
+@Deprecated
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Completer {
